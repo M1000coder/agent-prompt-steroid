@@ -2,6 +2,11 @@
 
 ![Agent Prompt Steroid](assets/hero.svg)
 
+**Treat prompts like production code: score them, version them, diff them.**
+
+> Proof: transparent scoring across five dimensions, vague-word detection with replacements, snapshots and A/B word diff.
+> **Try it: open `index.html`, paste a prompt, apply one fix, compare versions.**
+
 ## Problem
 
 Prompts are production code for agents, but they are usually edited in a chat box, never scored, never versioned, and "improved" by gut feeling. A vague word or a missing output format quietly degrades every run.
@@ -44,4 +49,3 @@ The tests extract the real engine embedded in `index.html` and verify it directl
 ## Honest limits
 
 Scores are heuristics about prompt structure, not a measurement of model output quality. A higher score usually helps, but the only real proof is running both versions on your actual inputs. Token counts are estimates (~4 characters per token) and vary by model tokenizer.
-
