@@ -1,0 +1,30 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const m=html.match(/\/\*ENGINE_START\*\/([\s\S]*?)\/\*ENGINE_END\*\//);
+assert(m,'engine block found');eval(m[1].replace(/^const ([A-Z_]+)=/gm,'var $1='));
+assert(!/https?:\/\/(cdn|unpkg|jsdelivr)/i.test(html),'no CDN');
+assert(!/<script[^>]+src=/i.test(html),'no external scripts');
+assert(/localStorage/.test(html),'uses localStorage');
+assert(/aria-live/.test(html)&&/<label/.test(html),'a11y basics');
+let n=0;const t=(name,fn)=>{fn();n++;console.log('ok -',name);};
+
+const weak='Write something good about our product, make it nice.';
+const strong=PROMPT_TEMPLATES[0].text;
+t('strong prompt outscores weak',()=>{assert(analyzePrompt(strong).scores.overall>analyzePrompt(weak).scores.overall+20);});
+t('vague words detected',()=>{const a=analyzePrompt(weak);assert(a.vague.includes('good'));assert(a.vague.includes('nice'));});
+t('structure detection',()=>{const a=analyzePrompt(strong);
+  assert(a.has.role&&a.has.constraints&&a.has.format);assert(a.variables.includes('topic'));});
+t('variables extracted once',()=>assert.deepStrictEqual(extractVariables('Hi {{name}}, {{ name }} and {city}'),['name','city']));
+t('optimizer improves score + adds sections',()=>{const r=optimizePrompt(weak,{selfCheck:true});
+  assert(r.after.scores.overall>r.before.scores.overall);assert(r.addedSections.includes('Role'));
+  assert(r.optimized.includes('Write something'));});
+t('optimizer does not duplicate existing role',()=>{const r=optimizePrompt(strong,{});
+  assert.strictEqual((r.optimized.match(/# Role/g)||[]).length,0);});
+t('word diff counts',()=>{const d=wordDiff('the quick fox','the slow fox jumps');
+  assert.strictEqual(d.added,2);assert.strictEqual(d.removed,1);assert.strictEqual(d.unchanged,2);});
+t('compare verdict',()=>{const c=compareVersions(weak,strong);assert.strictEqual(c.verdict,'B is stronger');assert(c.delta.overall>0);});
+t('fill variables, keep missing',()=>{assert.strictEqual(fillVariables('Hi {{name}} from {{city}}',{name:'Ada'}),'Hi Ada from {{city}}');});
+t('token estimate sane',()=>{assert(estimateTokens('hello world')>=2);assert.strictEqual(estimateTokens(''),0);});
+t('templates all score decently',()=>PROMPT_TEMPLATES.forEach(tpl=>assert(analyzePrompt(tpl.text).scores.overall>=55,tpl.name)));
+
+console.log(`\n${n} tests passed for agent-prompt-steroid`);

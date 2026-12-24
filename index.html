@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Prompt Steroid — local-first agent tool</title><meta name="description" content="Score, optimize and version your agent prompts: structure analysis, vagueness detection, one-click restructuring, word-level version diffs and {{variable}} filling — all local.">
+<style>:root{--acc:#b45309;--acc2:#db2777;--bg:#f4f6fb;--card:#fff;--ink:#14213d;--mut:#5b6b82;--line:#d9e1ee;--field:#fff;--soft:#eaf0fa}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+a{color:var(--acc)}:focus-visible{outline:3px solid var(--acc2);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px;z-index:9}
+header{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:28px 20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}header h1{margin:0 0 6px;font-size:clamp(1.6rem,4vw,2.6rem)}header p{margin:0;opacity:.95;max-width:760px}
+main{padding:20px 0 48px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 20px rgba(0,0,0,.06);margin-bottom:16px}
+.card h2{margin-top:0;font-size:1.15rem}.card h3{margin-bottom:6px}
+label{display:block;font-weight:600;margin:10px 0 4px}input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem}
+button{background:var(--acc);color:#fff;border:0;padding:10px 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}
+button.secondary{background:transparent;color:var(--acc);border:2px solid var(--acc)}button.danger{background:#b91c1c}button:hover{filter:brightness(1.1)}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1;min-width:140px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:var(--soft);border-radius:12px;padding:12px}.stat b{display:block;font-size:1.35rem}.stat span{font-size:.82rem;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.tbl{overflow-x:auto}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--soft);font-size:.78rem;font-weight:700}
+.err{color:#b91c1c}.warn{color:#b45309}.ok{color:#15803d}.mut{color:var(--mut)}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:12px;overflow:auto;max-height:420px;font-size:.85rem}
+.bar{height:12px;background:var(--soft);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+ul.tight{margin:6px 0;padding-left:20px}footer{padding:24px;text-align:center;color:var(--mut)}
+@media(max-width:640px){button{width:100%;margin-right:0}.card{padding:14px}}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e8eef7;--mut:#a7b4c6;--line:#2a3850;--field:#0f172a;--soft:#1b2942}}
+</style></head>
+<body><a class="skip" href="#main">Skip to main content</a>
+<header><div class="wrap"><h1>Agent Prompt Steroid</h1><p>Score, optimize and version your agent prompts: structure analysis, vagueness detection, one-click restructuring, word-level version diffs and {{variable}} filling — all local.</p><p><span class="badge">100% local</span> <span class="badge">No account</span> <span class="badge">No network calls</span></p></div></header>
+<main id="main" class="wrap">
+<section class="card"><h2>1 · Your prompt</h2>
+<div class="row"><div><label for="template">Start from a template</label><select id="template"></select></div>
+<div><label for="pName">Prompt name</label><input id="pName" value="My prompt"></div></div>
+<button class="secondary" id="loadTemplate">Load template</button>
+<label for="prompt">Prompt text — use {{variables}} for reusable parts</label>
+<textarea id="prompt" style="min-height:180px"></textarea>
+<button id="analyzeBtn">Analyze &amp; score</button>
+<div class="stats" id="stats" style="margin-top:10px"></div><div id="scoreBars"></div>
+<h3>Suggestions</h3><ul class="tight" id="suggestions"></ul>
+<p class="mut" id="detected"></p></section>
+<section class="card"><h2>2 · Optimize</h2>
+<p class="mut">Adds only the sections your prompt is missing (role, context, constraints, format) and tightens filler words. Your original wording stays as the task.</p>
+<label><input type="checkbox" id="optExamples" style="width:auto"> Add example placeholder</label>
+<label><input type="checkbox" id="optCheck" style="width:auto" checked> Add self-check step</label>
+<button id="optimizeBtn">Optimize prompt</button>
+<label for="optimized">Optimized prompt</label><textarea id="optimized" style="min-height:200px"></textarea>
+<p id="optDelta" role="status"></p>
+<button class="secondary" id="useOptBtn">Use optimized as current</button>
+<button class="secondary" id="copyOptBtn">Copy optimized</button></section>
+<section class="card"><h2>3 · Versions</h2>
+<p class="mut">Save snapshots, restore them, and compare any two versions word-by-word with score deltas. Stored locally in your browser.</p>
+<button id="saveVersionBtn">Save current as version</button>
+<button class="secondary" id="exportBtn">Export all (JSON)</button>
+<label for="importFile">Import versions JSON</label><input type="file" id="importFile" accept=".json,application/json">
+<div class="tbl"><table aria-label="Saved versions"><thead><tr><th>Version</th><th>Saved</th><th>Score</th><th>Words</th><th>Actions</th></tr></thead><tbody id="versions"></tbody></table></div>
+<div class="row"><div><label for="cmpA">Compare A</label><select id="cmpA"></select></div>
+<div><label for="cmpB">Compare B</label><select id="cmpB"></select></div></div>
+<button id="compareBtn">Compare versions</button><p id="cmpResult" role="status"></p>
+<p id="diffOut" style="white-space:pre-wrap"></p></section>
+<section class="card"><h2>4 · Fill variables &amp; copy final prompt</h2>
+<div id="varFields"></div>
+<button id="fillBtn">Build final prompt</button>
+<label for="finalPrompt">Final prompt (variables filled)</label><textarea id="finalPrompt" style="min-height:140px"></textarea>
+<button class="secondary" id="copyFinalBtn">Copy final prompt</button></section>
+
+<section class="card" aria-label="About and limits"><h2>Honest limits</h2><p class="mut" id="limits"></p>
+<p class="mut">Everything runs in your browser. Your data is stored only in this browser's localStorage and leaves the device only if you export or copy it yourself.</p></section>
+</main><footer>Agent Prompt Steroid · Free &amp; open source · Works offline after first load — just open this file.</footer>
+<div id="live" aria-live="polite" class="mut" style="text-align:center"></div>
+<script>
+/*ENGINE_START*/
+
+function estimateTokens(text){if(!text)return 0;
+  const words=(text.match(/\S+/g)||[]).length;
+  return Math.max(words,Math.ceil(text.length/4));}
+function extractVariables(text){const out=[];const re=/\{\{\s*([a-zA-Z_][\w]*)\s*\}\}|\{([a-zA-Z_][\w]*)\}/g;let m;
+  while((m=re.exec(text||''))){const v=m[1]||m[2];if(!out.includes(v))out.push(v);}return out;}
+const VAGUE=['somehow','maybe','stuff','things','good','nice','better','appropriate','etc','various','properly','quickly','soon','a lot','many','some','just','really','very'];
+function analyzePrompt(text){
+  text=text||'';const lower=text.toLowerCase();
+  const words=(text.match(/\S+/g)||[]).length;
+  const sentences=(text.match(/[^.!?]+[.!?]+/g)||[]).length|| (words?1:0);
+  const lines=text.split('\n').filter(l=>l.trim()).length;
+  const has={
+    role:/\b(you are|act as|your role|as an? expert)\b/i.test(text),
+    task:/\b(write|create|generate|analyze|analyse|summarize|summarise|explain|list|compare|translate|review|extract|classify|answer|produce|draft)\b/i.test(text),
+    context:/\b(context|background|audience|for a|for an|given|based on)\b/i.test(text),
+    constraints:/\b(must|never|always|only|do not|don't|avoid|at most|at least|maximum|minimum|exactly|limit)\b/i.test(text),
+    format:/\b(format|json|markdown|table|bullet|headings?|sections?|output|respond with|structure)\b/i.test(text),
+    examples:/\b(example|e\.g\.|for instance|input:|output:)\b/i.test(text),
+    steps:/\b(step|first|then|finally|before|after|checklist)\b/i.test(text),
+    tone:/\b(tone|style|formal|friendly|concise|detailed|professional|simple)\b/i.test(text),
+    length:/\b(\d+\s*(words|sentences|paragraphs|characters|items|bullets)|brief|short|long)\b/i.test(text),
+  };
+  const vague=VAGUE.filter(w=>new RegExp('\\b'+w.replace(/ /g,'\\s+')+'\\b','i').test(lower));
+  const variables=extractVariables(text);
+  const avgSentence=words/Math.max(1,sentences);
+  const clamp=x=>Math.max(0,Math.min(100,Math.round(x)));
+  const clarity=clamp(100 - vague.length*9 - Math.max(0,avgSentence-25)*2 - (words<8?35:0));
+  const specificity=clamp((has.context?25:0)+(has.constraints?25:0)+(has.length?20:0)+(variables.length?15:0)+Math.min(15,words/4));
+  const structure=clamp(Object.values(has).filter(Boolean).length/Object.keys(has).length*80+(lines>=3?20:lines*6));
+  const examples=clamp(has.examples?90:15);
+  const efficiency=clamp(words===0?0:words<15?45:words<=220?95:Math.max(35,95-(words-220)/12));
+  const overall=clamp(clarity*.25+specificity*.25+structure*.25+examples*.1+efficiency*.15);
+  const suggestions=[];
+  if(!has.role)suggestions.push('Add a role: "You are an expert …" so the model picks the right register and knowledge.');
+  if(!has.task)suggestions.push('State the task with a clear action verb (write, compare, extract…).');
+  if(!has.context)suggestions.push('Add context: audience, background, or the material to work from.');
+  if(!has.constraints)suggestions.push('Add constraints: must / never / only rules prevent the most common failures.');
+  if(!has.format)suggestions.push('Specify the output format (headings, table, JSON…) — format is half of usefulness.');
+  if(!has.examples)suggestions.push('Add one short example of a good output; examples beat adjectives.');
+  if(!has.length)suggestions.push('Give a length target (e.g. "at most 150 words").');
+  if(vague.length)suggestions.push('Replace vague words ('+vague.join(', ')+') with measurable criteria.');
+  if(avgSentence>30)suggestions.push('Sentences average '+Math.round(avgSentence)+' words — split them; one instruction per line works better.');
+  if(words>350)suggestions.push('Prompt is long ('+words+' words). Cut repetition; models weight the start and end most.');
+  if(!variables.length)suggestions.push('Use {{variables}} for the parts that change between runs, so the prompt becomes reusable.');
+  return {words,chars:text.length,tokens:estimateTokens(text),sentences,lines,avgSentence:Math.round(avgSentence*10)/10,
+    has,vague,variables,scores:{clarity,specificity,structure,examples,efficiency,overall},suggestions};
+}
+function tighten(text){
+  return text.replace(/\b(please|kindly|just|really|very|actually|basically)\s+/gi,'')
+    .replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+function optimizePrompt(text,opts){
+  opts=opts||{};const a=analyzePrompt(text);const core=tighten(text);
+  const parts=[];
+  if(opts.role!==false&&!a.has.role)parts.push('# Role\nYou are an expert assistant for this task. Be accurate, specific and honest about uncertainty.');
+  parts.push('# Task\n'+core);
+  if(opts.context!==false&&!a.has.context)parts.push('# Context\nAudience: {{audience}}\nBackground: {{background}}\nUse only the information provided; if something is missing, say what is missing instead of inventing it.');
+  if(opts.constraints!==false&&!a.has.constraints)parts.push('# Constraints\n- Follow every instruction exactly; if two conflict, follow the later one and note the conflict.\n- Do not invent facts, numbers, names or sources.\n- Keep it as short as the task allows without losing required detail.');
+  if(opts.format!==false&&!a.has.format)parts.push('# Output format\nUse clear headings. Start with the direct answer, then supporting detail. End with a short checklist of what was covered.');
+  if(opts.examples&&!a.has.examples)parts.push('# Example of a good output\n{{example_output}}');
+  if(opts.selfCheck)parts.push('# Before answering\nCheck: Did I answer the actual task? Is every claim supported? Is the format exactly as requested? Fix any problem before replying.');
+  const optimized=parts.join('\n\n');
+  return {optimized,before:a,after:analyzePrompt(optimized),
+    addedSections:parts.filter(p=>p.startsWith('#')).map(p=>p.split('\n')[0].slice(2))};
+}
+function wordDiff(a,b){
+  const A=(a||'').split(/\s+/).filter(Boolean),B=(b||'').split(/\s+/).filter(Boolean);
+  const dp=Array.from({length:A.length+1},()=>new Array(B.length+1).fill(0));
+  for(let i=A.length-1;i>=0;i--)for(let j=B.length-1;j>=0;j--)
+    dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const ops=[];let i=0,j=0;
+  while(i<A.length&&j<B.length){
+    if(A[i]===B[j]){ops.push({type:'same',word:A[i]});i++;j++;}
+    else if(dp[i+1][j]>=dp[i][j+1]){ops.push({type:'del',word:A[i]});i++;}
+    else{ops.push({type:'add',word:B[j]});j++;}}
+  while(i<A.length)ops.push({type:'del',word:A[i++]});
+  while(j<B.length)ops.push({type:'add',word:B[j++]});
+  return {ops,added:ops.filter(o=>o.type==='add').length,removed:ops.filter(o=>o.type==='del').length,
+    unchanged:ops.filter(o=>o.type==='same').length};
+}
+function compareVersions(a,b){
+  const A=analyzePrompt(a),B=analyzePrompt(b),d=wordDiff(a,b);
+  const delta={};Object.keys(A.scores).forEach(k=>delta[k]=B.scores[k]-A.scores[k]);
+  return {a:A,b:B,delta,diff:d,verdict:delta.overall>2?'B is stronger':delta.overall<-2?'A is stronger':'Roughly equal — test both on real inputs'};
+}
+function fillVariables(text,values){
+  return (text||'').replace(/\{\{\s*([a-zA-Z_][\w]*)\s*\}\}/g,(m,k)=>
+    values&&values[k]!=null&&values[k]!==''?values[k]:m);
+}
+const PROMPT_TEMPLATES=[
+ {name:'Expert explainer',text:'You are an expert teacher. Explain {{topic}} to {{audience}}.\n\nConstraints:\n- At most 200 words\n- One concrete example\n- No jargon without a plain-language definition\n\nOutput format: one-sentence summary, then 3 bullet points, then the example.'},
+ {name:'Code reviewer',text:'You are a senior code reviewer. Review the code below for bugs, security issues and readability.\n\n```\n{{code}}\n```\n\nOutput format: a table with columns Severity | Location | Problem | Fix. Only report real issues; if there are none, say so. Do not rewrite the whole file.'},
+ {name:'Structured extraction',text:'Extract the following fields from the text and return ONLY valid JSON, no commentary.\n\nFields: {{fields}}\n\nText:\n{{text}}\n\nIf a field is missing, use null. Never invent values.'},
+ {name:'Decision helper',text:'You are a decision analyst. Compare these options: {{options}}.\n\nContext: {{background}}\nCriteria: cost, risk, time, reversibility.\n\nOutput format: comparison table, then a recommendation with the single strongest reason, then what would change your mind.'}
+];
+
+/*ENGINE_END*/
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=m=>{ $('live').textContent=m; };
+function download(name,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);say('Copied to clipboard.');}catch(e){say('Copy failed — select the text manually.');}}
+function importFile(input,cb){const f=input.files[0];if(!f)return;f.text().then(cb);input.value='';}
+
+const KEY='agent-prompt-steroid-v1';let versions=[];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){versions=s.versions||[];$('prompt').value=s.prompt||'';$('pName').value=s.name||'My prompt';}}catch(e){}
+if(!$('prompt').value)$('prompt').value='Write something good about our product for the website, make it nice and not too long.';
+$('limits').textContent='Scores are transparent heuristics (structure, specificity, vagueness, length), not a guarantee of model output quality. The only real test is running both versions on your actual inputs and comparing outputs. Token counts are estimates (~4 chars/token).';
+$('template').innerHTML=PROMPT_TEMPLATES.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('');
+function save(){localStorage.setItem(KEY,JSON.stringify({name:$('pName').value,prompt:$('prompt').value,versions}));}
+function stat(v,l){return `<div class="stat"><b>${v}</b><span>${l}</span></div>`;}
+function analyze(){
+ const a=analyzePrompt($('prompt').value);save();
+ $('stats').innerHTML=stat(a.scores.overall+'/100','Overall score')+stat(a.words,'Words')+stat('~'+a.tokens,'Est. tokens')
+  +stat(a.variables.length,'Variables')+stat(a.vague.length,'Vague words');
+ $('scoreBars').innerHTML=['clarity','specificity','structure','examples','efficiency'].map(k=>
+  `<p style="margin:8px 0 2px"><b>${k}</b> — ${a.scores[k]}/100</p><div class="bar"><i style="width:${a.scores[k]}%"></i></div>`).join('');
+ $('suggestions').innerHTML=a.suggestions.length?a.suggestions.map(s=>`<li>${esc(s)}</li>`).join('')
+  :'<li class="ok">✓ No structural suggestions — now test it on real inputs.</li>';
+ $('detected').textContent='Detected: '+Object.entries(a.has).filter(([,v])=>v).map(([k])=>k).join(', ')
+  +(a.variables.length?(' · Variables: '+a.variables.map(v=>'{{'+v+'}}').join(' ')):'');
+ renderVarFields(a.variables);return a;
+}
+function renderVarFields(vars){
+ $('varFields').innerHTML=vars.length?vars.map(v=>`<label for="var-${esc(v)}">{{${esc(v)}}}</label><input id="var-${esc(v)}" data-var="${esc(v)}">`).join('')
+  :'<p class="mut">No {{variables}} in the current prompt.</p>';
+}
+$('analyzeBtn').onclick=()=>{analyze();say('Prompt analyzed.');};
+$('prompt').addEventListener('input',analyze);
+$('pName').addEventListener('input',save);
+$('loadTemplate').onclick=()=>{const t=PROMPT_TEMPLATES[+$('template').value];
+ $('prompt').value=t.text;$('pName').value=t.name;analyze();say('Template loaded.');};
+$('optimizeBtn').onclick=()=>{const r=optimizePrompt($('prompt').value,
+ {examples:$('optExamples').checked,selfCheck:$('optCheck').checked});
+ $('optimized').value=r.optimized;
+ $('optDelta').innerHTML=`Score <b>${r.before.scores.overall} → ${r.after.scores.overall}</b> · Added: ${esc(r.addedSections.join(', ')||'nothing (already structured)')} · ~${r.after.tokens} tokens`;
+ say('Optimized.');};
+$('useOptBtn').onclick=()=>{if($('optimized').value){$('prompt').value=$('optimized').value;analyze();say('Optimized prompt is now current.');}};
+$('copyOptBtn').onclick=()=>copyText($('optimized').value);
+function renderVersions(){
+ $('versions').innerHTML=versions.map((v,i)=>`<tr><td>${esc(v.label)}</td><td>${esc(v.savedAt)}</td><td>${v.score}/100</td><td>${v.words}</td>
+ <td><button class="secondary" data-restore="${i}">Restore</button><button class="danger" data-delv="${i}" aria-label="Delete ${esc(v.label)}">✕</button></td></tr>`).join('')
+  ||'<tr><td colspan="5" class="mut">No versions yet.</td></tr>';
+ const opts=versions.map((v,i)=>`<option value="${i}">${esc(v.label)} (${v.score}/100)</option>`).join('');
+ $('cmpA').innerHTML=opts;$('cmpB').innerHTML=opts;if(versions.length>1)$('cmpB').selectedIndex=versions.length-1;
+ document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{$('prompt').value=versions[+b.dataset.restore].text;analyze();say('Version restored.');});
+ document.querySelectorAll('[data-delv]').forEach(b=>b.onclick=()=>{versions.splice(+b.dataset.delv,1);save();renderVersions();});
+}
+$('saveVersionBtn').onclick=()=>{const a=analyze();
+ versions.push({label:$('pName').value+' v'+(versions.length+1),text:$('prompt').value,
+  savedAt:new Date().toLocaleString(),score:a.scores.overall,words:a.words});
+ save();renderVersions();say('Version saved.');};
+$('compareBtn').onclick=()=>{const A=versions[+$('cmpA').value],B=versions[+$('cmpB').value];
+ if(!A||!B){say('Save at least one version first.');return;}
+ const c=compareVersions(A.text,B.text);
+ $('cmpResult').innerHTML=`<b>${esc(c.verdict)}</b> · Overall ${c.a.scores.overall} → ${c.b.scores.overall} (${c.delta.overall>=0?'+':''}${c.delta.overall}) · +${c.diff.added} / −${c.diff.removed} words`;
+ $('diffOut').innerHTML=c.diff.ops.map(o=>o.type==='same'?esc(o.word)
+   :o.type==='add'?`<ins style="background:#dcfce7;text-decoration:none">${esc(o.word)}</ins>`
+   :`<del style="background:#fee2e2">${esc(o.word)}</del>`).join(' ');};
+$('exportBtn').onclick=()=>download('prompt-versions.json',JSON.stringify({name:$('pName').value,prompt:$('prompt').value,versions},null,2));
+$('importFile').addEventListener('change',e=>importFile(e.target,t=>{try{const d=JSON.parse(t);
+ versions=d.versions||[];if(d.prompt)$('prompt').value=d.prompt;if(d.name)$('pName').value=d.name;
+ save();renderVersions();analyze();say('Imported.');}catch(err){say('Import failed: invalid JSON.');}}));
+$('fillBtn').onclick=()=>{const vals={};document.querySelectorAll('[data-var]').forEach(el=>vals[el.dataset.var]=el.value);
+ $('finalPrompt').value=fillVariables($('prompt').value,vals);say('Final prompt built.');};
+$('copyFinalBtn').onclick=()=>copyText($('finalPrompt').value);
+analyze();renderVersions();
+
+</script></body></html>
